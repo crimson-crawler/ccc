@@ -717,14 +717,14 @@ def render_cve(console: Console, payload: dict[str, Any], requested_id: str | No
     if isinstance(cvss_bt, dict) and cvss_bt.get("cvss_bt_threat") is not None:
         table.add_row(
             "CVSS-BT threat",
-            f"{cvss_bt['cvss_bt_threat']} ({cvss_bt.get('cvss_bt_severity') or '—'})",
+            f"{escape(str(cvss_bt['cvss_bt_threat']))} ({escape(str(cvss_bt.get('cvss_bt_severity') or '—'))})",
         )
     cellular_core = payload.get("cellular_core_entries") or []
     if cellular_core:
-        table.add_row("Cellular core", ", ".join(str(row.get("implementation") or "") for row in cellular_core))
+        table.add_row("Cellular core", escape(", ".join(str(row.get("implementation") or "") for row in cellular_core)))
     jvn = payload.get("jvn_advisories") or []
     if jvn:
-        table.add_row("JVN advisories", ", ".join(str(row.get("jvndb_id") or "") for row in jvn))
+        table.add_row("JVN advisories", escape(", ".join(str(row.get("jvndb_id") or "") for row in jvn)))
     ot_vendors = payload.get("ot_vendor_advisories") or []
     if ot_vendors:
         table.add_row(
@@ -739,12 +739,15 @@ def render_cve(console: Console, payload: dict[str, Any], requested_id: str | No
         )
     cisa_campaigns = payload.get("cisa_campaigns") or []
     if cisa_campaigns:
-        table.add_row("CISA advisories", ", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns))
+        table.add_row("CISA advisories", escape(", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns)))
 
     csaf = payload.get("csaf_advisories") or []
     if csaf:
         ids = [a.get("tracking_id") for a in csaf if isinstance(a, dict) and a.get("tracking_id")]
-        table.add_row("CSAF advisories", f"{len(ids)} ({', '.join(ids[:4])}{'…' if len(ids) > 4 else ''})")
+        table.add_row(
+            "CSAF advisories",
+            escape(f"{len(ids)} ({', '.join(str(i) for i in ids[:4])}{'…' if len(ids) > 4 else ''})"),
+        )
 
     # #466 surface coverage: the remaining opt-ins render here, each only when the token was
     # requested and answered — the same contract as the CVSS-BT row above.
@@ -754,7 +757,7 @@ def render_cve(console: Console, payload: dict[str, Any], requested_id: str | No
         label = top.get("cwe_id") or top.get("category") or "—"
         table.add_row(
             "Top weakness rank",
-            f"{top.get('list') or 'rank'} #{top['rank']} ({top.get('year') or '—'}) — {label}",
+            escape(f"{top.get('list') or 'rank'} #{top['rank']} ({top.get('year') or '—'}) — {label}"),
         )
     for label, value in _ot_context_rows(payload):
         table.add_row(label, value)
@@ -1048,14 +1051,14 @@ def render_technique(
         _print_no_data(console, requested_id or "this technique")
         return
     name = techniques[0].get("technique_id", "technique") if techniques else (requested_id or "technique")
-    title = f"Crimson Crawler — {name}"
+    title = f"Crimson Crawler — {escape(str(name))}"
     table = Table(title=title, title_justify="center", show_header=False)
     table.add_column("field", style="bold")
     table.add_column("value", overflow="fold")
     table.add_row("Techniques", str(len(techniques)))
     fight = payload.get("fight_techniques") or []
     if fight:
-        table.add_row("FiGHT techniques", ", ".join(str(row.get("id") or "") for row in fight))
+        table.add_row("FiGHT techniques", escape(", ".join(str(row.get("id") or "") for row in fight)))
     lolbas = payload.get("lolbas_binaries") or []
     if lolbas:
         table.add_row("LOLBAS binaries", str(len(lolbas)))
@@ -1091,7 +1094,7 @@ def render_technique(
         table.add_row("Asset classes", _count_with_top(payload.get("asset_classes")))
     cisa_campaigns = payload.get("cisa_campaigns") or []
     if cisa_campaigns:
-        table.add_row("CISA advisories", ", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns))
+        table.add_row("CISA advisories", escape(", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns)))
     # #466: the LOTL corpus exercising this technique — LOLDrivers plus the facts-only GTFOBins
     # and HijackLibs rows. Named at the read site, escaped like every other server field.
     lotl = [d for d in (payload.get("lol_drivers") or []) if isinstance(d, dict)]
@@ -1266,12 +1269,12 @@ def render_ioc(console: Console, payload: dict[str, Any]) -> None:
         if hashlookup.get("known"):
             verdict = "known-good" if hashlookup.get("nsrl") else "known"
             trust = hashlookup.get("trust")
-            table.add_row("Hashlookup", f"{verdict} (trust {trust})" if trust is not None else verdict)
+            table.add_row("Hashlookup", escape(f"{verdict} (trust {trust})") if trust is not None else verdict)
         else:
             table.add_row("Hashlookup", "unknown")
     cisa_campaigns = payload.get("cisa_campaigns") or []
     if cisa_campaigns:
-        table.add_row("CISA advisories", ", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns))
+        table.add_row("CISA advisories", escape(", ".join(str(row.get("advisory_id") or "") for row in cisa_campaigns)))
     # #466 IOC network layer: ASN / registration country / prefix (IP values), RDAP registration facts
     # (domains and URL hosts), and the unified list-hit ledger (feeds + Spamhaus DROP/ASN-DROP).
     if isinstance(network_context, dict):
@@ -1280,16 +1283,19 @@ def render_ioc(console: Console, payload: dict[str, Any]) -> None:
         network = f"AS{asn} {as_name}".strip() if asn else "not routed / unknown"
         country = network_context.get("country") or "unknown country"
         prefix = network_context.get("prefix") or "no covering prefix"
-        table.add_row("Network", f"{network}; {country}; {prefix}")
+        table.add_row("Network", escape(f"{network}; {country}; {prefix}"))
     if isinstance(domain_context, dict):
         age = domain_context.get("age_days")
         registered = domain_context.get("registration_date") or "unknown"
         registrar = domain_context.get("registrar") or "unknown registrar"
-        table.add_row("Domain registration", f"{registered} ({age if age is not None else '?'} days); {registrar}")
+        table.add_row(
+            "Domain registration",
+            escape(f"{registered} ({age if age is not None else '?'} days); {registrar}"),
+        )
     if listed_on:
         table.add_row(
             "Listed on",
-            "; ".join(f"{row.get('source')}/{row.get('list')} ({row.get('match')})" for row in listed_on),
+            escape("; ".join(f"{row.get('source')}/{row.get('list')} ({row.get('match')})" for row in listed_on)),
         )
     table.add_row("Techniques", str(len(techniques)))
     table.add_row("Linked CVEs", str(len(payload.get("cves") or [])))

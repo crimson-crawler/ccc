@@ -308,7 +308,7 @@ toml = [
 
 [[package]]
 name = "crimson-crawler-cli"
-version = "5.0.1"
+version = "5.0.2"
 source = { editable = "." }
 dependencies = [
     { name = "crimson-crawler-client" },
@@ -330,7 +330,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "crimson-crawler-client", git = "https://github.com/crimson-crawler/python-sdk.git?tag=v5.0.0" },
+    { name = "crimson-crawler-client", git = "https://github.com/crimson-crawler/python-sdk.git?tag=v5.0.1" },
     { name = "defusedxml", specifier = ">=0.7" },
     { name = "hatchling", marker = "extra == 'dev'", specifier = ">=1.27,<2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.19,<2" },
@@ -346,8 +346,8 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "crimson-crawler-client"
-version = "5.0.0"
-source = { git = "https://github.com/crimson-crawler/python-sdk.git?tag=v5.0.0#82aefaa1f671ffd260a10e65a2c2106a4621b45c" }
+version = "5.0.1"
+source = { git = "https://github.com/crimson-crawler/python-sdk.git?tag=v5.0.1#22a340bc26ee639b44771daca8b3c995a50fa01a" }
 dependencies = [
     { name = "attrs" },
     { name = "httpx" },

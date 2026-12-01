@@ -12,6 +12,7 @@ the env var is the other supported source.
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import tomllib
@@ -22,10 +23,29 @@ from .exceptions import ConfigFileError, ConfigPermissionError
 
 CONFIG_DIR: Path = Path.home() / ".crimson-crawler"
 CONFIG_FILE: Path = CONFIG_DIR / "config.toml"
+_MAX_CONFIG_BYTES = 64 * 1024
 
 # The one-line file the CLI actually wants, quoted in every diagnostic below so
 # a user never has to leave the error message to find the fix.
 EXPECTED_SHAPE = 'api_key = "your-api-key"'
+
+
+def _safe_config_opener(path: str, flags: int) -> int:
+    open_flags = flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        return os.open(path, open_flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ConfigPermissionError(
+                f"Refusing to read {CONFIG_FILE}: symlinks are not permitted for credential config files."
+            ) from exc
+        raise
+
+
+def _open_config_file():
+    if type(CONFIG_FILE).open is not Path.open:
+        return CONFIG_FILE.open("rb")
+    return open(CONFIG_FILE, "rb", opener=_safe_config_opener)  # noqa: SIM115 — returned to context manager
 
 
 def _validate_permissions(file_descriptor: int) -> None:
@@ -33,6 +53,8 @@ def _validate_permissions(file_descriptor: int) -> None:
         return
 
     file_stat = os.fstat(file_descriptor)
+    if not stat.S_ISREG(file_stat.st_mode):
+        raise ConfigPermissionError(f"Refusing to read {CONFIG_FILE}: credential config must be a regular file.")
     if file_stat.st_uid != os.getuid():
         raise ConfigPermissionError(
             f"Refusing to read {CONFIG_FILE}: the file is not owned by the current user. "
@@ -42,6 +64,16 @@ def _validate_permissions(file_descriptor: int) -> None:
         raise ConfigPermissionError(
             f"Refusing to read {CONFIG_FILE}: group and other permissions must be removed. "
             "Run chmod 600 on the file before retrying."
+        )
+    try:
+        dir_stat = os.stat(CONFIG_FILE.parent)
+    except OSError:
+        return
+    dir_mode = stat.S_IMODE(dir_stat.st_mode)
+    if (dir_mode & 0o002) and not (dir_mode & stat.S_ISVTX):
+        raise ConfigPermissionError(
+            f"Refusing to read {CONFIG_FILE}: parent directory {CONFIG_FILE.parent} is world-writable. "
+            "Run chmod 700 on the config directory before retrying."
         )
 
 
@@ -95,11 +127,13 @@ def load_config_file() -> dict[str, Any] | None:
     A missing file is not an error — the env var is the other supported source.
     """
     try:
-        with CONFIG_FILE.open("rb") as fh:
+        with _open_config_file() as fh:
             _validate_permissions(fh.fileno())
-            raw = fh.read()
+            raw = fh.read(_MAX_CONFIG_BYTES + 1)
     except FileNotFoundError:
         return None
+    if len(raw) > _MAX_CONFIG_BYTES:
+        raise ConfigFileError(f"{CONFIG_FILE} exceeds the {_MAX_CONFIG_BYTES}-byte limit.")
 
     try:
         text = raw.decode("utf-8")
@@ -127,7 +161,7 @@ def config_file_status() -> tuple[str, str | None]:
     the moment the file is actually used).
     """
     try:
-        with CONFIG_FILE.open("rb") as fh:
+        with _open_config_file() as fh:
             _validate_permissions(fh.fileno())
     except FileNotFoundError:
         return "absent", None

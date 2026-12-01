@@ -23,7 +23,7 @@ from typing import Annotated, Any
 
 import typer
 
-from .. import auth, output
+from .. import auth, output, paths
 from ..client_factory import build_client
 from ..exceptions import BadInputError, handle_errors
 from . import _formatters, _includes
@@ -155,7 +155,7 @@ def _load_indicators(iocs: list[str] | None, indicators_file: Path | None) -> li
     indicators: list[dict[str, str]] = []
     if indicators_file is not None:
         try:
-            loaded = json.loads(indicators_file.read_text(encoding="utf-8"))
+            loaded = json.loads(paths.read_regular_text(indicators_file))
         except json.JSONDecodeError as exc:
             raise BadInputError(f"{indicators_file} is not valid JSON: {exc}") from exc
         if isinstance(loaded, dict):

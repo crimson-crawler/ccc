@@ -380,7 +380,7 @@ def delete_command(
             return {"deleted": await client.inventory_manager.delete_inventory(inventory_id), "id": inventory_id}
 
     payload = with_status("Deleting inventory…", _call())
-    output.render(payload, lambda c, p: c.print(f"[green]Deleted[/green] inventory {p['id']}"))
+    output.render(payload, lambda c, p: c.print(f"[green]Deleted[/green] inventory {escape(str(p['id']))}"))
 
 
 def _render_tlp_remark(console: Console, payload: dict[str, Any]) -> None:
@@ -389,12 +389,13 @@ def _render_tlp_remark(console: Console, payload: dict[str, Any]) -> None:
     ids = payload.get("attachment_tlp_ids")
     tlp = payload.get("attachment_tlp")
     if tlp and isinstance(ids, list) and ids:
-        console.print(f"[dim]Marked {len(ids)} artifact(s) TLP:{tlp} to match the inventory.[/dim]")
+        console.print(f"[dim]Marked {len(ids)} artifact(s) TLP:{escape(str(tlp))} to match the inventory.[/dim]")
 
 
 def _render_created(console: Console, payload: dict[str, Any]) -> None:
     console.print(
-        f"[green]Created[/green] inventory {payload.get('id', '')} ([dim]{payload.get('item_count', 0)} assets[/dim])"
+        f"[green]Created[/green] inventory {escape(str(payload.get('id', '')))} "
+        f"([dim]{payload.get('item_count', 0)} assets[/dim])"
     )
     _render_tlp_remark(console, payload)
 
@@ -536,7 +537,8 @@ def monitor_command(
     output.render(
         payload,
         lambda c, p: c.print(
-            f"[green]Monitoring {'enabled' if monitoring else 'disabled'}[/green] for {p.get('id', inventory_id)}."
+            f"[green]Monitoring {'enabled' if monitoring else 'disabled'}[/green] "
+            f"for {escape(str(p.get('id', inventory_id)))}."
         ),
     )
 
@@ -557,7 +559,10 @@ def favorite_command(
 
     payload = with_status("Updating favorite…", _call())
     output.render(
-        payload, lambda c, p: c.print(f"[green]{'Starred' if on else 'Unstarred'}[/green] {p.get('id', inventory_id)}.")
+        payload,
+        lambda c, p: c.print(
+            f"[green]{'Starred' if on else 'Unstarred'}[/green] {escape(str(p.get('id', inventory_id)))}."
+        ),
     )
 
 
@@ -701,10 +706,10 @@ def _render_inventory_scan(console: Console, payload: dict[str, Any]) -> None:
         top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
         console.print("[bold]Log sources to collect:[/bold] " + " · ".join(f"{escape(n)} ({k})" for n, k in top))
     if payload.get("enrichment_id"):
-        console.print(f"[dim]Enrichment {payload['enrichment_id']}[/dim]")
+        console.print(f"[dim]Enrichment {escape(str(payload['enrichment_id']))}[/dim]")
     saved = payload.get("saved") if isinstance(payload.get("saved"), dict) else None
     if saved and saved.get("artifact_id"):
-        console.print(f"[green]Saved to inventory history:[/green] {saved['artifact_id']}")
+        console.print(f"[green]Saved to inventory history:[/green] {escape(str(saved['artifact_id']))}")
 
 
 def _maybe_count(value: object) -> str:
@@ -750,8 +755,8 @@ def _render_imported(console: Console, payload: dict[str, Any]) -> None:
     console.print(
         f"[green]{'Updated' if payload.get('replaced') else 'Imported'}[/green] "
         f"{payload.get('imported', payload.get('item_count', 0))} assets "
-        f"{'in' if payload.get('replaced') else '→'} inventory {payload.get('id', '')}"
-        + (f" [dim](mode: {payload['mode']})[/dim]" if payload.get("mode") else "")
+        f"{'in' if payload.get('replaced') else '→'} inventory {escape(str(payload.get('id', '')))}"
+        + (f" [dim](mode: {escape(str(payload['mode']))})[/dim]" if payload.get("mode") else "")
         + (
             f" [yellow](+{payload['truncated']} dropped over the asset limit)[/yellow]"
             if payload.get("truncated")
@@ -812,7 +817,9 @@ def import_command(
         raise BadInputError(f"Unknown --format '{fmt}'. One of: {', '.join(_IMPORT_FORMATS)}.")
     resolved = auth.resolve_auth()
     # xlsx is binary — read bytes (the SDK base64-encodes them); the other formats are text.
-    content: str | bytes = file.read_bytes() if fmt == "xlsx" else file.read_text(encoding="utf-8", errors="replace")
+    content: str | bytes = (
+        paths.read_regular_bytes(file) if fmt == "xlsx" else paths.read_regular_text(file, errors="replace")
+    )
     mode = "append" if append else "replace"
 
     async def _call() -> dict[str, Any]:
@@ -835,7 +842,7 @@ def import_command(
             lambda c, p: c.print(
                 f"[green]{'Updated' if p.get('replaced') or p.get('vex_replaced') else 'Attached'}[/green] "
                 f"VEX overlay ({p.get('statements', 0)} statements) "
-                f"{'on' if p.get('vex_replaced') else '→'} inventory {p.get('id', '')}"
+                f"{'on' if p.get('vex_replaced') else '→'} inventory {escape(str(p.get('id', '')))}"
             ),
         )
         return
@@ -895,7 +902,9 @@ def import_multi_command(
         # xlsx is binary (can't be auto-detected from base64) — read bytes + pin format=xlsx; everything else is
         # text, and an un-pinned format omits the `format` key so the server auto-detects it.
         is_xlsx = fmt == "xlsx" or (not fmt and path.suffix.lower() in (".xlsx", ".xlsm"))
-        content: str | bytes = path.read_bytes() if is_xlsx else path.read_text(encoding="utf-8", errors="replace")
+        content: str | bytes = (
+            paths.read_regular_bytes(path) if is_xlsx else paths.read_regular_text(path, errors="replace")
+        )
         src: dict[str, Any] = {"content": content, "label": path.name}
         if is_xlsx:
             src["format"] = "xlsx"
@@ -921,8 +930,8 @@ def import_multi_command(
         lambda c, p: c.print(
             f"[green]{'Updated' if p.get('replaced') else 'Imported'}[/green] "
             f"{p.get('item_count', 0)} combined assets "
-            f"{'in' if p.get('replaced') else '→'} inventory {p.get('id', '')}"
-            + (f" [dim](mode: {p['mode']})[/dim]" if p.get("mode") else "")
+            f"{'in' if p.get('replaced') else '→'} inventory {escape(str(p.get('id', '')))}"
+            + (f" [dim](mode: {escape(str(p['mode']))})[/dim]" if p.get("mode") else "")
             + (f" [yellow](+{p['truncated']} dropped over the asset limit)[/yellow]" if p.get("truncated") else "")
             + (f" [yellow]({p['dropped']} SBOM dependency edges not retained)[/yellow]" if p.get("dropped") else "")
             + "".join(

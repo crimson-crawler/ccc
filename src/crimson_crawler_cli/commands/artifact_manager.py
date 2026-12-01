@@ -169,7 +169,7 @@ def upload_command(
     for path in file_paths:
         if not path.is_file():
             raise BadInputError(f"Not a file: {path}")
-        data = path.read_bytes()
+        data = paths.read_regular_bytes(path)
         try:
             text = data.decode("utf-8")
             artifacts.append(
@@ -258,7 +258,7 @@ def exports_command(
             return {"formats": await client.artifact_manager.list_exports(enrichment_id)}
 
     payload = with_status("Listing exports…", _call())
-    output.render(payload, lambda c, p: c.print(" ".join(p["formats"]) or "[dim]none[/dim]"))
+    output.render(payload, lambda c, p: c.print(" ".join(escape(str(f)) for f in p["formats"]) or "[dim]none[/dim]"))
 
 
 def _safe_response_filename(filename: object, fallback: str) -> Path:
@@ -457,7 +457,7 @@ def save_enrichment_command(
         lambda c, p: c.print(
             "[yellow]Already saved.[/yellow]"
             if p.get("already_persisted")
-            else f"[green]Saved[/green] enrichment → {p.get('enrichment_artifact_id', '')}"
+            else f"[green]Saved[/green] enrichment → {escape(str(p.get('enrichment_artifact_id', '')))}"
         ),
     )
 
@@ -483,7 +483,7 @@ def delete_command(
             return {"count": await client.artifact_manager.bulk_delete(ids), "ids": ids}
 
     payload = with_status(f"Deleting {len(ids)} artifact(s)…", _call())
-    output.render(payload, lambda c, p: c.print(f"[green]Deleted[/green] {p['count']} artifact(s)"))
+    output.render(payload, lambda c, p: c.print(f"[green]Deleted[/green] {escape(str(p['count']))} artifact(s)"))
 
 
 # -- move ------------------------------------------------------------------- #
@@ -513,7 +513,7 @@ def move_command(
 
     dest = "root" if root else folder
     payload = with_status(f"Moving {len(ids)} artifact(s)…", _call())
-    output.render(payload, lambda c, p: c.print(f"[green]Moved[/green] {p['count']} artifact(s) → {dest}"))
+    output.render(payload, lambda c, p: c.print(f"[green]Moved[/green] {p['count']} artifact(s) → {escape(str(dest))}"))
 
 
 # -- favorite --------------------------------------------------------------- #
@@ -590,7 +590,7 @@ def create_folder_command(
             return {"id": await client.artifact_manager.create_folder(name)}
 
     payload = with_status("Creating folder…", _call())
-    output.render(payload, lambda c, p: c.print(f"[green]Created[/green] folder {p.get('id', '')}."))
+    output.render(payload, lambda c, p: c.print(f"[green]Created[/green] folder {escape(str(p.get('id', '')))}."))
 
 
 @app.command("rename-folder", help="Rename one of your folders.")
@@ -607,7 +607,7 @@ def rename_folder_command(
             return {"folder": await client.artifact_manager.rename_folder(folder_id, name)}
 
     payload = with_status("Renaming folder…", _call())
-    output.render(payload, lambda c, _p: c.print(f"[green]Renamed[/green] folder {folder_id}."))
+    output.render(payload, lambda c, _p: c.print(f"[green]Renamed[/green] folder {escape(folder_id)}."))
 
 
 @app.command("delete-folder", help="Delete a folder (its artifacts move back to root, never deleted).")
@@ -623,7 +623,7 @@ def delete_folder_command(
             return {"deleted": await client.artifact_manager.delete_folder(folder_id), "id": folder_id}
 
     payload = with_status("Deleting folder…", _call())
-    output.render(payload, lambda c, _p: c.print(f"[green]Deleted[/green] folder {folder_id}."))
+    output.render(payload, lambda c, _p: c.print(f"[green]Deleted[/green] folder {escape(folder_id)}."))
 
 
 # -- update ----------------------------------------------------------------- #
@@ -687,7 +687,7 @@ def copy_command(
             return {"id": await client.artifact_manager.copy_artifact(artifact_id)}
 
     payload = with_status("Copying artifact…", _call())
-    output.render(payload, lambda c, p: c.print(f"[green]Copied[/green] → {p['id']}"))
+    output.render(payload, lambda c, p: c.print(f"[green]Copied[/green] → {escape(str(p['id']))}"))
 
 
 # -- bundle downloads ------------------------------------------------------- #
@@ -723,7 +723,8 @@ def download_folder_command(
     paths.write_atomic(target, data, overwrite=False)
     payload = {"saved_to": str(target), "bytes": len(data)}
     output.render(
-        payload, lambda c, p: c.print(f"[green]Saved[/green] folder → {p['saved_to']} ({_fmt_bytes(p['bytes'])})")
+        payload,
+        lambda c, p: c.print(f"[green]Saved[/green] folder → {escape(str(p['saved_to']))} ({_fmt_bytes(p['bytes'])})"),
     )
 
 
@@ -759,7 +760,7 @@ def download_bundle_command(
     output.render(
         payload,
         lambda c, p: c.print(
-            f"[green]Saved[/green] {p['count']} artifact(s) → {p['saved_to']} ({_fmt_bytes(p['bytes'])})"
+            f"[green]Saved[/green] {p['count']} artifact(s) → {escape(str(p['saved_to']))} ({_fmt_bytes(p['bytes'])})"
         ),
     )
 

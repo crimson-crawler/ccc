@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich.markup import escape
 
 from .. import __version__, endpoint, inventory, output, paths
 from .. import crawl as crawl_mod
@@ -45,7 +46,7 @@ def _emit(doc: dict, output_path: Path | None) -> None:
         # to every writer, and this one was skipping them entirely.
         paths.ensure_writable_output(output_path)
         paths.write_atomic(output_path, rendered)
-        output.get_error_console().print(f"Inventory written to {output_path}")
+        output.get_error_console().print(f"Inventory written to {escape(str(output_path))}")
     else:
         sys.stdout.write(rendered)
 

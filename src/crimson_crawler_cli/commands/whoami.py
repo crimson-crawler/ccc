@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from .. import auth, config, output
@@ -64,9 +65,9 @@ def _table_view(console: Console, payload: dict[str, Any]) -> None:
     table = Table(title="Crimson Crawler — auth", title_justify="center", show_header=False)
     table.add_column("field", style="bold")
     table.add_column("value")
-    table.add_row("Source", source_label)
-    table.add_row("API key", payload["api_key_masked"])
-    table.add_row("Config file", config_label)
+    table.add_row("Source", escape(str(source_label)))
+    table.add_row("API key", escape(str(payload["api_key_masked"])))
+    table.add_row("Config file", escape(str(config_label)))
     console.print(table)
 
 

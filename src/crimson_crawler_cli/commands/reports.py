@@ -409,7 +409,7 @@ def export_command(
         if output.is_json_mode():
             output.render({"filename": payload.get("filename"), "written": str(output_path)}, lambda c, p: None)
         else:
-            output.get_error_console().print(f"Report written to {output_path}")
+            output.get_error_console().print(f"Report written to {escape(str(output_path))}")
         return
     if output.is_json_mode():
         output.render(payload, lambda c, p: None)

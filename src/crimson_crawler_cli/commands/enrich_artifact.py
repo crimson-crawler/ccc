@@ -182,7 +182,7 @@ def _stage_files(files: list[Path]) -> list[dict[str, str]]:
     """Read each file's bytes and base64-encode into the engine's ``files`` shape."""
     staged: list[dict[str, str]] = []
     for path in files:
-        content_b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+        content_b64 = base64.b64encode(paths.read_regular_bytes(path)).decode("ascii")
         staged.append({"filename": path.name, "content_b64": content_b64})
     return staged
 
@@ -239,7 +239,9 @@ def artifact_enrich_command(
     if output_path is not None:
         paths.write_atomic(output_path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
         if not output.is_json_mode():
-            output.get_error_console().print(f"Report written to {output_path}")
+            from rich.markup import escape
+
+            output.get_error_console().print(f"Report written to {escape(str(output_path))}")
         return
 
     output.render(payload, _render_artifact_enrich)

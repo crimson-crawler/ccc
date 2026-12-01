@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Annotated, Any, Awaitable, Callable
 
 import typer
+from rich.markup import escape
 
 from crimson_crawler_client import presets
 
@@ -831,7 +832,7 @@ def _load_batch_items(items_file: Path | None, inline: list[str] | None) -> list
     items: list[dict[str, Any]] = []
     if items_file is not None:
         try:
-            loaded = json.loads(items_file.read_text(encoding="utf-8"))
+            loaded = json.loads(paths.read_regular_text(items_file))
         except json.JSONDecodeError as exc:
             raise BadInputError(f"{items_file} is not valid JSON: {exc}") from exc
         if isinstance(loaded, dict):
@@ -907,7 +908,7 @@ def batch_command(
     if output_path is not None:
         paths.write_atomic(output_path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
         if not output.is_json_mode():
-            output.get_error_console().print(f"Batch result written to {output_path}")
+            output.get_error_console().print(f"Batch result written to {escape(str(output_path))}")
         return
     output.render(payload, _formatters.render_batch)
 

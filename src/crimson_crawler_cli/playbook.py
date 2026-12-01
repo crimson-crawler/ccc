@@ -214,7 +214,7 @@ def render_briefing(briefing: dict[str, Any], *, scan_file: str, expand: bool = 
             epss = cve.get("epss")
             meta = []
             if cvss is not None:
-                meta.append(f"CVSS {cvss_label} {scalar(cvss)}")
+                meta.append(f"CVSS {scalar(cvss_label)} {scalar(cvss)}")
             if epss is not None:
                 meta.append(f"EPSS {scalar(epss)}")
             # Report schema 2.2 evidence: weaponised code and CISA's forensic-review flag change the response.

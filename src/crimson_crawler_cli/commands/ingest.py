@@ -77,7 +77,7 @@ def ingest_command(
         raise BadInputError(f"Unknown format '{scan_format}'. One of: {', '.join(FORMATS)}.")
     # xlsx is binary — read bytes (the SDK base64-encodes them); the other formats are text.
     content: str | bytes = (
-        scan_file.read_bytes() if fmt == "xlsx" else scan_file.read_text(encoding="utf-8", errors="replace")
+        paths.read_regular_bytes(scan_file) if fmt == "xlsx" else paths.read_regular_text(scan_file, errors="replace")
     )
     resolved = auth.resolve_auth()
 
@@ -104,7 +104,9 @@ def ingest_command(
     if output_path is not None:
         paths.write_atomic(output_path, rendered)
         if not output.is_json_mode():
-            output.get_error_console().print(f"Briefing written to {output_path}")
+            from rich.markup import escape
+
+            output.get_error_console().print(f"Briefing written to {escape(str(output_path))}")
     else:
         sys.stdout.write(rendered)
 

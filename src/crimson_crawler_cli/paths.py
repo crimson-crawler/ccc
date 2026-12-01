@@ -18,10 +18,46 @@ The dependency order here is ``paths → exceptions → output`` — no cycle.
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 from pathlib import Path
 
 from .exceptions import BadInputError
+
+DEFAULT_MAX_INPUT_BYTES = 15 * 1024 * 1024
+
+
+def read_regular_bytes(path: Path, *, max_bytes: int = DEFAULT_MAX_INPUT_BYTES) -> bytes:
+    """Read a regular local input file without hanging on FIFOs/devices or OOMing on huge files."""
+    open_flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, open_flags)
+    except OSError as exc:
+        raise BadInputError(f"Cannot read {path}: {exc.strerror or exc}") from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise BadInputError(f"Input path is not a regular file: {path}")
+        if st.st_size > max_bytes:
+            raise BadInputError(f"Input file {path} exceeds the {max_bytes // (1024 * 1024)} MB limit.")
+        with os.fdopen(fd, "rb") as fh:
+            fd = -1
+            data = fh.read(max_bytes + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(data) > max_bytes:
+        raise BadInputError(f"Input file {path} exceeds the {max_bytes // (1024 * 1024)} MB limit.")
+    return data
+
+
+def read_regular_text(path: Path, *, max_bytes: int = DEFAULT_MAX_INPUT_BYTES, errors: str = "strict") -> str:
+    """Decode a bounded regular local text file as UTF-8."""
+    raw = read_regular_bytes(path, max_bytes=max_bytes)
+    try:
+        return raw.decode("utf-8", errors=errors)
+    except UnicodeDecodeError as exc:
+        raise BadInputError(f"Input file {path} is not valid UTF-8: {exc}") from exc
 
 
 def ensure_writable_output(path: Path) -> None:
@@ -104,4 +140,10 @@ def write_atomic(path: Path, data: str | bytes | bytearray, *, overwrite: bool =
         raise
 
 
-__all__ = ["ensure_writable_output", "write_atomic"]
+__all__ = [
+    "DEFAULT_MAX_INPUT_BYTES",
+    "ensure_writable_output",
+    "read_regular_bytes",
+    "read_regular_text",
+    "write_atomic",
+]

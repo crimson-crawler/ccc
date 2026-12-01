@@ -35,10 +35,7 @@ def _read_event(event: str | None, event_file: Path | None) -> str:
     something the caller never sent.
     """
     if event_file is not None:
-        try:
-            raw = event_file.read_text(encoding="utf-8")
-        except OSError as exc:  # noqa: BLE001 — surface the underlying read error
-            raise BadInputError(f"Could not read event file {event_file}: {exc}") from exc
+        raw = paths.read_regular_text(event_file, max_bytes=_MAX_EVENT_CHARS * 4)
     elif event is None or not event.strip():
         raise BadInputError("Provide --event and/or --event-file with the raw security event to enrich.")
     else:
@@ -54,6 +51,7 @@ def _render_event_enrich(console: Any, payload: dict[str, Any]) -> None:
     Defensive throughout — the engine's result shape is rich and every field here is optional, so
     each lookup uses ``.get`` and degrades to a skipped row rather than raising.
     """
+    from rich.markup import escape
     from rich.table import Table
 
     enrichment_id = payload.get("enrichment_id")
@@ -98,7 +96,7 @@ def _render_event_enrich(console: Any, payload: dict[str, Any]) -> None:
         table.add_row("Top IOC score", f"{score:.2f}")
     counts = ta.get("counts_by_type")
     if isinstance(counts, dict) and counts:
-        breakdown = " · ".join(f"{k} {v}" for k, v in counts.items())
+        breakdown = " · ".join(f"{escape(str(k))} {escape(str(v))}" for k, v in counts.items())
         table.add_row("By type", breakdown)
     if techniques:
         table.add_row("Techniques", str(len(techniques)))
@@ -169,7 +167,9 @@ def event_enrich_command(
     if output_path is not None:
         paths.write_atomic(output_path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
         if not output.is_json_mode():
-            output.get_error_console().print(f"Report written to {output_path}")
+            from rich.markup import escape
+
+            output.get_error_console().print(f"Report written to {escape(str(output_path))}")
         return
 
     output.render(payload, _render_event_enrich)

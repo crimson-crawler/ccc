@@ -23,7 +23,7 @@ from typing import Annotated, Any
 
 import typer
 
-from .. import auth, output
+from .. import auth, output, paths
 from ..client_factory import build_client
 from ..exceptions import BadInputError
 from . import _formatters
@@ -69,7 +69,7 @@ def _load_assets(items_file: Path | None, products: list[str] | None) -> list[di
     assets: list[dict[str, Any]] = []
     if items_file is not None:
         try:
-            loaded = json.loads(items_file.read_text(encoding="utf-8"))
+            loaded = json.loads(paths.read_regular_text(items_file))
         except json.JSONDecodeError as exc:
             raise BadInputError(f"{items_file} is not valid JSON: {exc}") from exc
         if isinstance(loaded, dict):
